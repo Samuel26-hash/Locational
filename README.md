@@ -1,6 +1,6 @@
 # Locational
 
-Standort teilen – **nur mit ausdrücklicher Zustimmung**. Anmeldung per SMS (Firebase), Karte mit Google Maps, Hosting auf Cloudflare Pages.
+Standort teilen – **nur mit ausdrücklicher Zustimmung**. Anmeldung per SMS (Firebase), Karte mit OpenStreetMap (kostenlos, kein API-Schlüssel), Hosting auf Cloudflare Pages.
 
 ## So funktioniert die App
 
@@ -24,7 +24,7 @@ manifest.webmanifest    Als App auf dem Homescreen installierbar
 .dev.vars.example       Vorlage für lokale Tests
 ```
 
-Es stehen **keine Schlüssel im Code**. Sie werden in Cloudflare als Umgebungsvariablen gespeichert.
+Es stehen **keine Firebase-Werte im Code**. Sie werden in Cloudflare als Umgebungsvariablen gespeichert.
 
 ## Einrichtung
 
@@ -35,17 +35,8 @@ Es stehen **keine Schlüssel im Code**. Sie werden in Cloudflare als Umgebungsva
 4. **Firestore Database** erstellen, dann unter **Regeln** den Inhalt von `firestore.rules` einfügen und **Veröffentlichen**.
 5. **Projekteinstellungen → Deine Apps → Web-App** → die Werte `apiKey`, `authDomain`, `projectId`, `appId`, `messagingSenderId` notieren.
 
-### 2. Google Maps API-Schlüssel
-1. [Google Cloud Console](https://console.cloud.google.com) → dasselbe Projekt wie Firebase wählen.
-2. **APIs & Dienste → Bibliothek** → **Maps JavaScript API** aktivieren (Rechnungskonto nötig, es gibt ein monatliches Gratiskontingent).
-3. **APIs & Dienste → Anmeldedaten → Anmeldedaten erstellen → API-Schlüssel**.
-4. Schlüssel bearbeiten:
-   - **Anwendungseinschränkungen → Websites**:
-     `https://locational.pages.dev/*` und `https://*.locational.pages.dev/*` (Vorschau-Deployments), später deine Domain.
-   - **API-Einschränkungen → Schlüssel einschränken → nur „Maps JavaScript API“**.
-5. Optional: unter **Google Maps Platform → Kartenverwaltung** eine **Map-ID** (JavaScript, Vektor) erstellen. Ohne eigene ID wird `DEMO_MAP_ID` verwendet.
-
-> Ein Maps-Schlüssel ist im Browser immer sichtbar – das ist normal. Geschützt wird er durch die Einschränkungen in Schritt 4. Ohne diese könnte ihn jemand kopieren und auf deine Kosten nutzen.
+### 2. Karte
+Nichts zu tun: Die Karte nutzt **OpenStreetMap** über Leaflet – kostenlos und ohne Schlüssel.
 
 ### 3. Cloudflare Pages mit GitHub verbinden
 1. [Cloudflare Dashboard](https://dash.cloudflare.com) → **Workers & Pages → Erstellen → Pages → Mit Git verbinden**.
@@ -55,8 +46,6 @@ Es stehen **keine Schlüssel im Code**. Sie werden in Cloudflare als Umgebungsva
 
 | Name | Wert |
 |---|---|
-| `GOOGLE_MAPS_API_KEY` | dein Maps-Schlüssel |
-| `GOOGLE_MAPS_MAP_ID` | deine Map-ID (optional) |
 | `FIREBASE_API_KEY` | aus Firebase |
 | `FIREBASE_AUTH_DOMAIN` | `dein-projekt.firebaseapp.com` |
 | `FIREBASE_PROJECT_ID` | `dein-projekt` |
@@ -73,10 +62,10 @@ Jeder `git push` auf `main` veröffentlicht die Seite automatisch neu.
 cp .dev.vars.example .dev.vars   # Werte eintragen
 npx wrangler pages dev .
 ```
-Für lokale Tests `http://localhost:8788/*` beim Maps-Schlüssel und `localhost` in Firebase erlauben.
+Für lokale Tests `localhost` in Firebase unter Authorized domains erlauben.
 
 ## Fehlersuche
 - **„Konfiguration fehlt“** → Variablen in Cloudflare fehlen oder es wurde nicht neu deployt.
-- **Karte grau / „Oops! Something went wrong“** → Maps JavaScript API nicht aktiviert, kein Rechnungskonto oder die Website-Einschränkung passt nicht zur Domain.
+- **Karte bleibt leer** → Browser-Konsole prüfen; unpkg.com oder tile.openstreetmap.org wird evtl. blockiert (z. B. Adblocker).
 - **SMS kommt nicht / `auth/unauthorized-domain`** → Domain in Firebase unter Authorized domains eintragen.
 - **Etwas wird blockiert** → Browser-Konsole öffnen (F12). Steht dort „Content Security Policy“, die Domain in `_headers` ergänzen.

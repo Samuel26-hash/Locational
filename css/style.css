@@ -149,6 +149,14 @@ input:focus-visible { outline: 3px solid var(--primary-soft); border-color: var(
   background: var(--primary-soft);
   display: grid; place-items: center;
 }
+.pin {
+  display: inline-block;
+  transform: translate(-50%, -100%);
+  color: #fff; font: 700 12px system-ui, sans-serif;
+  padding: 4px 8px; border-radius: 999px; border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,.3); white-space: nowrap;
+}
+#map.leaflet-container { display: block; z-index: 0; }
 .map-placeholder { color: var(--muted); padding: 16px; text-align: center; }
 
 .toast {

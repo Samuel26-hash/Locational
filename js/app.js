@@ -1,6 +1,6 @@
 // Locational – Standort teilen nur mit ausdrücklicher Zustimmung.
-// Die Schlüssel kommen NICHT aus dem Code, sondern von /api/config
-// (Cloudflare Pages Function, liest Umgebungsvariablen).
+// Die Firebase-Werte kommen NICHT aus dem Code, sondern von /api/config
+// (Cloudflare Pages Function, liest Umgebungsvariablen). Karte: OpenStreetMap.
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
@@ -16,7 +16,7 @@ const $ = (id) => document.getElementById(id);
 
 let auth, db, config;
 let recaptcha = null, confirmation = null;
-let map = null, AdvancedMarker = null;
+let map = null;
 let watchId = null, lastWrite = 0;
 const markers = new Map();        // key -> marker
 const unsubs = [];                 // Listener, die beim Logout beendet werden
@@ -107,64 +107,72 @@ async function loadConfig() {
   return res.json();
 }
 
-function loadGoogleMaps(apiKey) {
+// Karte: OpenStreetMap über Leaflet – kostenlos, kein API-Schlüssel nötig.
+const LEAFLET = "https://unpkg.com/leaflet@1.9.4/dist/";
+
+function loadLeaflet() {
   return new Promise((resolve, reject) => {
-    if (window.google?.maps?.importLibrary) return resolve();
-    window.__locationalMapsReady = () => resolve();
+    if (window.L) return resolve();
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = LEAFLET + "leaflet.css";
+    css.integrity = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";
+    css.crossOrigin = "";
+    document.head.append(css);
     const s = document.createElement("script");
-    s.src = "https://maps.googleapis.com/maps/api/js?" + new URLSearchParams({
-      key: apiKey, v: "weekly", loading: "async", language: "de", region: "CH",
-      callback: "__locationalMapsReady"
-    });
-    s.async = true;
-    s.onerror = () => reject(new Error("Google Maps konnte nicht geladen werden."));
+    s.src = LEAFLET + "leaflet.js";
+    s.integrity = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";
+    s.crossOrigin = "";
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error("Karte konnte nicht geladen werden."));
     document.head.append(s);
   });
 }
 
 async function initMap() {
   try {
-    await loadGoogleMaps(config.maps.apiKey);
-    const { Map: GMap } = await google.maps.importLibrary("maps");
-    ({ AdvancedMarkerElement: AdvancedMarker } = await google.maps.importLibrary("marker"));
+    await loadLeaflet();
     $("mapPlaceholder")?.remove();
-    map = new GMap($("map"), {
-      center: DEFAULT_CENTER, zoom: 12, mapId: config.maps.mapId,
-      mapTypeControl: false, streetViewControl: false, fullscreenControl: true
-    });
+    map = L.map("map", { zoomControl: true }).setView([DEFAULT_CENTER.lat, DEFAULT_CENTER.lng], 12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(map);
   } catch (e) {
     console.error(e);
-    $("mapPlaceholder").textContent = "Karte nicht verfügbar. Prüfe den Google-Maps-API-Schlüssel.";
+    $("mapPlaceholder").textContent = e.message;
   }
 }
 
-function pin(color, label) {
+function pinIcon(color, label) {
   const el = document.createElement("div");
-  el.style.cssText = `background:${color};color:#fff;font:700 12px system-ui;padding:4px 8px;border-radius:999px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);white-space:nowrap`;
+  el.className = "pin";
+  el.style.background = color;
   el.textContent = label;
-  return el;
+  return L.divIcon({ html: el, className: "", iconSize: null, iconAnchor: [0, 0] });
 }
 
 function setMarker(key, position, label, color) {
-  if (!map || !AdvancedMarker) return;
+  if (!map) return;
+  const latlng = [position.lat, position.lng];
   let m = markers.get(key);
   if (!m) {
-    m = new AdvancedMarker({ map, position, title: label, content: pin(color, label) });
+    m = L.marker(latlng, { icon: pinIcon(color, label), title: label, keyboard: true }).addTo(map);
     markers.set(key, m);
   } else {
-    m.position = position;
+    m.setLatLng(latlng);
   }
 }
 
 function removeMarker(key) {
   const m = markers.get(key);
-  if (m) { m.map = null; markers.delete(key); }
+  if (m) { m.remove(); markers.delete(key); }
 }
 
 function focusOn(position) {
   if (!map) return;
-  map.panTo(position);
-  if (map.getZoom() < 15) map.setZoom(16);
+  const latlng = position.lat !== undefined ? [position.lat, position.lng] : position;
+  map.setView(latlng, Math.max(map.getZoom(), 16));
 }
 
 // ---------- Anmeldung ----------
@@ -412,7 +420,7 @@ function listenShares(user) {
         const item = li(data.ownerPhone, "Warte auf Standort …", [
           smallButton("Zeigen", async () => {
             const m = markers.get(data.ownerUid);
-            if (m) focusOn(m.position); else toast("Diese Person teilt ihren Standort gerade nicht.");
+            if (m) focusOn(m.getLatLng()); else toast("Diese Person teilt ihren Standort gerade nicht.");
           }),
           smallButton("Entfernen", () => deleteDoc(doc(db, "shares", d.id)), "btn-ghost")
         ]);
@@ -483,7 +491,6 @@ async function start() {
     config = await loadConfig();
   } catch (e) {
     console.error(e);
-    $("mapPlaceholder").textContent = e.message;
     toast(e.message, true);
     return;
   }
@@ -502,7 +509,7 @@ async function start() {
   $("logoutBtn").addEventListener("click", logout);
 
   onAuthStateChanged(auth, onAuthChange);
-  initMap();
 }
 
+initMap();   // Karte lädt unabhängig von der Konfiguration
 start();
