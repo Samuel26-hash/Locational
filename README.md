@@ -1,6 +1,6 @@
 # Locational
 
-Standort teilen – **nur mit ausdrücklicher Zustimmung**. Anmeldung per SMS (Firebase), Karte mit OpenStreetMap (kostenlos, kein API-Schlüssel), Hosting auf Cloudflare Workers.
+Standort teilen – **nur mit ausdrücklicher Zustimmung**. Anmeldung per SMS (Firebase), Karte mit OpenStreetMap (kostenlos, kein API-Schlüssel), Hosting auf Cloudflare Pages.
 
 ## So funktioniert die App
 
@@ -20,7 +20,8 @@ public/                 Alles, was im Browser landet
   js/app.js             App-Logik
   _headers              Sicherheits-Header + Caching
   manifest.webmanifest  Als App auf dem Homescreen installierbar
-worker/index.js         Cloudflare Worker: liefert die Seite + /api/config
+functions/api/config.js Pages Function für /api/config
+worker/index.js         Alternative: als Cloudflare Worker
 worker/config.js        Liest die Firebase-Werte aus den Variablen
 wrangler.jsonc          Cloudflare-Konfiguration
 firestore.rules         Firestore-Sicherheitsregeln
@@ -34,17 +35,17 @@ Es stehen **keine Firebase-Werte im Code**. Sie werden in Cloudflare als Umgebun
 ### 1. Firebase
 1. Projekt in der [Firebase Console](https://console.firebase.google.com) öffnen.
 2. **Authentication → Sign-in method → Telefon** aktivieren.
-3. **Authentication → Settings → Authorized domains**: deine `…workers.dev`-Adresse (und später deine eigene Domain) hinzufügen.
+3. **Authentication → Settings → Authorized domains**: `locational.pages.dev` (und später deine eigene Domain) hinzufügen.
 4. **Firestore Database** erstellen, dann unter **Regeln** den Inhalt von `firestore.rules` einfügen und **Veröffentlichen**.
 5. **Projekteinstellungen → Deine Apps → Web-App** → die Werte `apiKey`, `authDomain`, `projectId`, `appId`, `messagingSenderId` notieren.
 
 ### 2. Karte
 Nichts zu tun: Die Karte nutzt **OpenStreetMap** über Leaflet – kostenlos und ohne Schlüssel.
 
-### 3. Cloudflare Worker mit GitHub verbinden
-1. [Cloudflare Dashboard](https://dash.cloudflare.com) → **Workers & Pages → Erstellen → Repository importieren** → **Locational** wählen.
-2. Einstellungen: **Build command:** leer · **Deploy command:** `npx wrangler deploy` · **Root directory:** `/`.
-3. Nach dem ersten Deploy: Worker öffnen → **Einstellungen → Variablen und Geheimnisse** (nicht „Build variables“!) und anlegen:
+### 3. Cloudflare Pages mit GitHub verbinden
+1. [Cloudflare Dashboard](https://dash.cloudflare.com) → **Workers & Pages → Erstellen → Pages → Mit Git verbinden** → **Locational** wählen.
+2. Build-Einstellungen: **Framework:** Keins · **Build-Befehl:** leer · **Ausgabeverzeichnis:** `public` · **Stammverzeichnis:** leer bzw. `/`.
+3. **Einstellungen → Variablen und Geheimnisse** (Production und Preview) anlegen:
 
 | Name | Wert |
 |---|---|
@@ -54,8 +55,10 @@ Nichts zu tun: Die Karte nutzt **OpenStreetMap** über Leaflet – kostenlos und
 | `FIREBASE_APP_ID` | aus Firebase |
 | `FIREBASE_MESSAGING_SENDER_ID` | aus Firebase |
 
-4. Testen: `https://locational.<dein-name>.workers.dev/api/config` muss JSON anzeigen.
-5. Diese `workers.dev`-Adresse in Firebase unter Authorized domains eintragen.
+4. **Deployments → Neu deployen.**
+5. Testen: `https://locational.pages.dev/api/config` muss JSON anzeigen.
+
+*Alternative:* Als Worker mit `npx wrangler deploy` geht es auch (`wrangler.jsonc` + `worker/index.js` sind dafür da).
 
 Jeder `git push` auf `main` veröffentlicht die Seite automatisch neu.
 
