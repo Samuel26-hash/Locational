@@ -1,4 +1,4 @@
-// Cloudflare Pages Function: GET /api/config
+// GET /api/config – wird von worker/index.js aufgerufen
 // Liefert die öffentliche Web-Konfiguration aus Umgebungsvariablen,
 // damit keine Schlüssel im GitHub-Repo stehen.
 // Hinweis: Firebase-Web-Werte sind nie ganz geheim – geschützt wird die App

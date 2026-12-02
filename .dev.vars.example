@@ -1,4 +1,4 @@
-# Kopiere diese Datei zu ".dev.vars" für lokale Tests mit:  npx wrangler pages dev .
+# Kopiere diese Datei zu ".dev.vars" für lokale Tests mit:  npx wrangler dev
 FIREBASE_API_KEY=
 FIREBASE_AUTH_DOMAIN=dein-projekt.firebaseapp.com
 FIREBASE_PROJECT_ID=dein-projekt

@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "locational",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  // Variablen aus dem Cloudflare-Dashboard bei jedem Deploy behalten
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}

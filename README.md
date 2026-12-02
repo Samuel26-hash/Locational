@@ -1,6 +1,6 @@
 # Locational
 
-Standort teilen – **nur mit ausdrücklicher Zustimmung**. Anmeldung per SMS (Firebase), Karte mit OpenStreetMap (kostenlos, kein API-Schlüssel), Hosting auf Cloudflare Pages.
+Standort teilen – **nur mit ausdrücklicher Zustimmung**. Anmeldung per SMS (Firebase), Karte mit OpenStreetMap (kostenlos, kein API-Schlüssel), Hosting auf Cloudflare Workers.
 
 ## So funktioniert die App
 
@@ -14,13 +14,16 @@ Die Firestore-Regeln (`firestore.rules`) erzwingen das auf dem Server – auch w
 ## Projektstruktur
 
 ```
-index.html              Seite
-css/style.css           Design (hell/dunkel, mobil zuerst)
-js/app.js               App-Logik
-functions/api/config.js Cloudflare-Funktion: liefert Schlüssel aus Umgebungsvariablen
-_headers                Sicherheits-Header + Caching für Cloudflare
+public/                 Alles, was im Browser landet
+  index.html            Seite
+  css/style.css         Design (hell/dunkel, mobil zuerst)
+  js/app.js             App-Logik
+  _headers              Sicherheits-Header + Caching
+  manifest.webmanifest  Als App auf dem Homescreen installierbar
+worker/index.js         Cloudflare Worker: liefert die Seite + /api/config
+worker/config.js        Liest die Firebase-Werte aus den Variablen
+wrangler.jsonc          Cloudflare-Konfiguration
 firestore.rules         Firestore-Sicherheitsregeln
-manifest.webmanifest    Als App auf dem Homescreen installierbar
 .dev.vars.example       Vorlage für lokale Tests
 ```
 
@@ -31,18 +34,17 @@ Es stehen **keine Firebase-Werte im Code**. Sie werden in Cloudflare als Umgebun
 ### 1. Firebase
 1. Projekt in der [Firebase Console](https://console.firebase.google.com) öffnen.
 2. **Authentication → Sign-in method → Telefon** aktivieren.
-3. **Authentication → Settings → Authorized domains**: `locational.pages.dev` (und später deine eigene Domain) hinzufügen.
+3. **Authentication → Settings → Authorized domains**: deine `…workers.dev`-Adresse (und später deine eigene Domain) hinzufügen.
 4. **Firestore Database** erstellen, dann unter **Regeln** den Inhalt von `firestore.rules` einfügen und **Veröffentlichen**.
 5. **Projekteinstellungen → Deine Apps → Web-App** → die Werte `apiKey`, `authDomain`, `projectId`, `appId`, `messagingSenderId` notieren.
 
 ### 2. Karte
 Nichts zu tun: Die Karte nutzt **OpenStreetMap** über Leaflet – kostenlos und ohne Schlüssel.
 
-### 3. Cloudflare Pages mit GitHub verbinden
-1. [Cloudflare Dashboard](https://dash.cloudflare.com) → **Workers & Pages → Erstellen → Pages → Mit Git verbinden**.
-2. Repository **locational** auswählen.
-3. Build-Einstellungen: **Framework: Keins**, **Build-Befehl: leer**, **Ausgabeverzeichnis: `/`**.
-4. **Einstellungen → Variablen und Geheimnisse** (für *Production* und *Preview*) anlegen:
+### 3. Cloudflare Worker mit GitHub verbinden
+1. [Cloudflare Dashboard](https://dash.cloudflare.com) → **Workers & Pages → Erstellen → Repository importieren** → **Locational** wählen.
+2. Einstellungen: **Build command:** leer · **Deploy command:** `npx wrangler deploy` · **Root directory:** `/`.
+3. Nach dem ersten Deploy: Worker öffnen → **Einstellungen → Variablen und Geheimnisse** (nicht „Build variables“!) und anlegen:
 
 | Name | Wert |
 |---|---|
@@ -52,15 +54,15 @@ Nichts zu tun: Die Karte nutzt **OpenStreetMap** über Leaflet – kostenlos und
 | `FIREBASE_APP_ID` | aus Firebase |
 | `FIREBASE_MESSAGING_SENDER_ID` | aus Firebase |
 
-5. **Deployments → Neu deployen** (Variablen gelten erst nach einem neuen Deployment).
-6. Testen: `https://locational.pages.dev/api/config` muss JSON anzeigen.
+4. Testen: `https://locational.<dein-name>.workers.dev/api/config` muss JSON anzeigen.
+5. Diese `workers.dev`-Adresse in Firebase unter Authorized domains eintragen.
 
 Jeder `git push` auf `main` veröffentlicht die Seite automatisch neu.
 
 ### Lokal testen (optional)
 ```bash
 cp .dev.vars.example .dev.vars   # Werte eintragen
-npx wrangler pages dev .
+npx wrangler dev
 ```
 Für lokale Tests `localhost` in Firebase unter Authorized domains erlauben.
 
@@ -68,4 +70,4 @@ Für lokale Tests `localhost` in Firebase unter Authorized domains erlauben.
 - **„Konfiguration fehlt“** → Variablen in Cloudflare fehlen oder es wurde nicht neu deployt.
 - **Karte bleibt leer** → Browser-Konsole prüfen; unpkg.com oder tile.openstreetmap.org wird evtl. blockiert (z. B. Adblocker).
 - **SMS kommt nicht / `auth/unauthorized-domain`** → Domain in Firebase unter Authorized domains eintragen.
-- **Etwas wird blockiert** → Browser-Konsole öffnen (F12). Steht dort „Content Security Policy“, die Domain in `_headers` ergänzen.
+- **Etwas wird blockiert** → Browser-Konsole öffnen (F12). Steht dort „Content Security Policy“, die Domain in `public/_headers` ergänzen.
