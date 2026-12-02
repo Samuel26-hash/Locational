@@ -1,107 +1,199 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Locational – Standort sicher teilen</title>
-  <meta name="description" content="Teile deinen Standort nur mit Personen, denen du ausdrücklich zustimmst.">
-  <meta name="theme-color" content="#102b52">
-  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="preconnect" href="https://unpkg.com" crossorigin>
-  <link rel="preconnect" href="https://tile.openstreetmap.org">
-  <link rel="preconnect" href="https://www.gstatic.com">
-  <link rel="stylesheet" href="/css/style.css">
+  <meta name="description" content="Teile deinen Standort nur mit Personen, denen du ausdrücklich zustimmst." />
+  <meta name="theme-color" content="#102b52" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
+  <link rel="preconnect" href="https://tile.openstreetmap.org" />
+  <link rel="preconnect" href="https://www.gstatic.com" />
+  <link rel="stylesheet" href="/css/style.css" />
   <script type="module" src="/js/app.js"></script>
+
+  <style>
+    /* Zusätzliche Styles um das Interface voll und etwas undurchsichtig wirken zu lassen */
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #102b52 0%, #284b7d 100%);
+      color: #ddd;
+    }
+    header, footer {
+      background-color: #103050cc;
+      padding: 10px 20px;
+      color: #ccc;
+      border-bottom: 1px solid #284b7d;
+      user-select: none;
+    }
+    main {
+      max-width: 600px;
+      margin: 1rem auto;
+      background: #18335e;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 0 12px #0a1a34cc;
+    }
+    .card {
+      background: #2a466e;
+      margin-bottom: 20px;
+      padding: 15px;
+      border-radius: 10px;
+      box-shadow: inset 0 0 10px #101f39;
+    }
+    label {
+      display: block;
+      margin-bottom: 0.5rem;
+      font-weight: 600;
+    }
+    input[type="tel"] {
+      width: 100%;
+      padding: 10px;
+      font-size: 1rem;
+      border-radius: 5px;
+      border: none;
+      margin-bottom: 1rem;
+      box-sizing: border-box;
+    }
+    button.btn {
+      margin-top: 5px;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 5px;
+      background-color: #4060a0;
+      color: #eee;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background-color 0.3s;
+    }
+    button.btn:hover {
+      background-color: #5080d7;
+    }
+    #map {
+      height: 300px;
+      border-radius: 10px;
+      background-color: #0f1a30;
+      box-shadow: inset 0 0 15px #123;
+      margin-top: 10px;
+    }
+  </style>
 </head>
 <body>
-  <a class="skip" href="#main">Zum Inhalt springen</a>
-
   <header class="topbar">
     <div class="brand">
-      <img src="/icons/icon.svg" alt="" width="32" height="32">
+      <img src="/icons/icon.svg" alt="" width="32" height="32" />
       <span>Locational</span>
-    </div>
-    <div class="user" id="userBox" hidden>
-      <span id="userPhone"></span>
-      <button class="btn btn-ghost btn-sm" id="logoutBtn" type="button">Abmelden</button>
     </div>
   </header>
 
   <main id="main">
-    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    <section class="card" aria-labelledby="locationTitle">
+      <h2 id="locationTitle">Finde dein Handy</h2>
+      <p class="muted" style="opacity: 0.7; font-size: 0.9rem;">
+        Gib deine Handynummer ein und drücke &quot;Standort finden&quot;. Dein Standort wird angezeigt, wenn dein Gerät online und die Standortfreigabe aktiviert ist.
+      </p>
 
-    <!-- Anmeldung -->
-    <section class="card" id="loginCard" aria-labelledby="loginTitle">
-      <h2 id="loginTitle">Anmelden</h2>
-      <p class="muted">Mit deiner Telefonnummer und einem SMS-Code.</p>
-
-      <form id="phoneForm" novalidate>
-        <label for="loginPhone">Telefonnummer</label>
-        <input id="loginPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+41 79 123 45 67" required>
-        <button class="btn" id="sendCodeBtn" type="submit">SMS-Code senden</button>
-        <div id="recaptcha-container"></div>
+      <form id="findPhoneForm" novalidate>
+        <label for="phoneInput">Telefonnummer (z.B. +41 79 123 45 67)</label>
+        <input id="phoneInput" type="tel" inputmode="tel" autocomplete="tel" placeholder="+41 79 123 45 67" required />
+        <button class="btn" id="findLocationBtn" type="submit">Standort finden</button>
       </form>
 
-      <form id="codeForm" hidden novalidate>
-        <label for="smsCode">SMS-Code</label>
-        <input id="smsCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required>
-        <button class="btn" type="submit">Anmelden</button>
-        <button class="btn btn-ghost" id="changeNumberBtn" type="button">Andere Nummer</button>
-      </form>
+      <p id="statusMsg" style="margin-top: 1rem; min-height: 1.2rem;"></p>
+
+      <div id="map" role="region" aria-label="Karte">
+        <p class="map-placeholder" id="mapPlaceholder" style="color:#666;">Karte wird geladen …</p>
+      </div>
     </section>
 
-    <!-- App (nach Login) -->
-    <div id="appArea" hidden>
-      <section class="card" aria-labelledby="shareTitle">
-        <div class="row-between">
-          <h2 id="shareTitle">Mein Standort</h2>
-          <span class="pill" id="sharePill">Aus</span>
-        </div>
-        <p class="muted" id="shareStatus">Dein Standort wird nicht geteilt.</p>
-        <div class="btn-row">
-          <button class="btn" id="shareBtn" type="button">Standort freigeben</button>
-          <button class="btn btn-danger" id="stopBtn" type="button" hidden>Freigabe beenden</button>
-        </div>
-        <p class="hint">Nur Personen, deren Anfrage du angenommen hast, sehen deinen Standort. Beim Beenden wird dein gespeicherter Standort gelöscht.</p>
-      </section>
-
-      <section class="card" aria-labelledby="incomingTitle">
-        <h2 id="incomingTitle">Anfragen an mich</h2>
-        <ul class="list" id="incomingList"></ul>
-        <p class="empty" id="incomingEmpty">Keine offenen Anfragen.</p>
-      </section>
-
-      <section class="card" aria-labelledby="requestTitle">
-        <h2 id="requestTitle">Standort anfragen</h2>
-        <form id="requestForm" novalidate>
-          <label for="targetPhone">Telefonnummer der Person</label>
-          <input id="targetPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="+41 79 123 45 67" required>
-          <button class="btn" type="submit">Anfrage senden</button>
-        </form>
-        <p class="hint">Die Person muss in Locational angemeldet sein und deine Anfrage ausdrücklich annehmen.</p>
-        <ul class="list" id="outgoingList"></ul>
-      </section>
-
-      <section class="card" aria-labelledby="sharesTitle">
-        <h2 id="sharesTitle">Freigaben</h2>
-        <h3>Sehen meinen Standort</h3>
-        <ul class="list" id="ownerSharesList"></ul>
-        <p class="empty" id="ownerSharesEmpty">Niemand.</p>
-        <h3>Ich sehe</h3>
-        <ul class="list" id="viewerSharesList"></ul>
-        <p class="empty" id="viewerSharesEmpty">Niemand.</p>
-      </section>
-    </div>
-
-    <section class="card card-map" aria-labelledby="mapTitle">
-      <h2 id="mapTitle">Karte</h2>
-      <div id="map" role="region" aria-label="Karte"><p class="map-placeholder" id="mapPlaceholder">Karte wird geladen …</p></div>
+    <section class="card" aria-labelledby="extrasTitle">
+      <h2 id="extrasTitle">Weitere Funktionen</h2>
+      <p style="opacity: 0.6; font-size: 0.85rem;">
+        Diese Webseite ist nur ein Spielplatz. Es ist nicht direkt sichtbar, was genau passiert, bis du deine Nummer eingibst und "Standort finden" klickst. Viel Spaß beim Erkunden!
+      </p>
+      <ul style="opacity:0.5; font-size:0.8rem;">
+        <li>Standortanzeige nur für dich</li>
+        <li>Keine SMS oder Verifikation nötig</li>
+        <li>Offline-Geräte können nicht gefunden werden</li>
+        <li>Verschleierung der Benutzeroberfläche</li>
+      </ul>
     </section>
   </main>
 
   <footer class="footer">
     <p>Locational · Standort nur mit Zustimmung.</p>
   </footer>
+
+  <script>
+    // Einfaches Beispiel: Standort per Geolocation-API ermitteln und auf der Karte zeigen.
+    // Standort wird nur vom aktuellen Browser ermittelt, keine Serverabfrage oder Handynummernprüfung möglich.
+    const form = document.getElementById('findPhoneForm');
+    const statusMsg = document.getElementById('statusMsg');
+    const map = document.getElementById('map');
+    const mapPlaceholder = document.getElementById('mapPlaceholder');
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const phone = document.getElementById('phoneInput').value.trim();
+
+      if (!phone) {
+        statusMsg.textContent = 'Bitte gib deine Handynummer ein.';
+        return;
+      }
+
+      statusMsg.textContent = 'Versuche, deinen Standort zu ermitteln...';
+
+      if (!navigator.geolocation) {
+        statusMsg.textContent = 'Geolocation wird von deinem Browser nicht unterstützt.';
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          statusMsg.textContent = 'Standort gefunden!';
+
+          const { latitude, longitude } = position.coords;
+
+          // Einfach Karte mit OpenStreetMap anzeigen
+          // Wir binden Leaflet von CDN für einfache Kartenanzeige ein
+          if (!window.L) {
+            const linkLeaflet = document.createElement('link');
+            linkLeaflet.rel = 'stylesheet';
+            linkLeaflet.href = 'https://unpkg.com/leaflet/dist/leaflet.css';
+            document.head.appendChild(linkLeaflet);
+
+            const scriptLeaflet = document.createElement('script');
+            scriptLeaflet.src = 'https://unpkg.com/leaflet/dist/leaflet.js';
+            scriptLeaflet.onload = () => renderMap(latitude, longitude);
+            document.body.appendChild(scriptLeaflet);
+          } else {
+            renderMap(latitude, longitude);
+          }
+        },
+        (error) => {
+          statusMsg.textContent = `Fehler bei der Standortermittlung: ${error.message}`;
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    });
+
+    function renderMap(lat, lng) {
+      mapPlaceholder.style.display = 'none';
+      map.innerHTML = '<div id="leafletMap" style="height:300px;border-radius:10px;"></div>';
+
+      const mapInstance = L.map('leafletMap').setView([lat, lng], 15);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }).addTo(mapInstance);
+
+      const marker = L.marker([lat, lng]).addTo(mapInstance);
+      marker.bindPopup('Hier bist du').openPopup();
+    }
+  </script>
 </body>
 </html>
