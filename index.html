@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Locational – Standort sicher teilen</title>
+  <meta name="description" content="Teile deinen Standort nur mit Personen, denen du ausdrücklich zustimmst.">
+  <meta name="theme-color" content="#102b52">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preconnect" href="https://maps.googleapis.com">
+  <link rel="preconnect" href="https://www.gstatic.com">
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Zum Inhalt springen</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="/icons/icon.svg" alt="" width="32" height="32">
+      <span>Locational</span>
+    </div>
+    <div class="user" id="userBox" hidden>
+      <span id="userPhone"></span>
+      <button class="btn btn-ghost btn-sm" id="logoutBtn" type="button">Abmelden</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- Anmeldung -->
+    <section class="card" id="loginCard" aria-labelledby="loginTitle">
+      <h2 id="loginTitle">Anmelden</h2>
+      <p class="muted">Mit deiner Telefonnummer und einem SMS-Code.</p>
+
+      <form id="phoneForm" novalidate>
+        <label for="loginPhone">Telefonnummer</label>
+        <input id="loginPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+41 79 123 45 67" required>
+        <button class="btn" id="sendCodeBtn" type="submit">SMS-Code senden</button>
+        <div id="recaptcha-container"></div>
+      </form>
+
+      <form id="codeForm" hidden novalidate>
+        <label for="smsCode">SMS-Code</label>
+        <input id="smsCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required>
+        <button class="btn" type="submit">Anmelden</button>
+        <button class="btn btn-ghost" id="changeNumberBtn" type="button">Andere Nummer</button>
+      </form>
+    </section>
+
+    <!-- App (nach Login) -->
+    <div id="appArea" hidden>
+      <section class="card" aria-labelledby="shareTitle">
+        <div class="row-between">
+          <h2 id="shareTitle">Mein Standort</h2>
+          <span class="pill" id="sharePill">Aus</span>
+        </div>
+        <p class="muted" id="shareStatus">Dein Standort wird nicht geteilt.</p>
+        <div class="btn-row">
+          <button class="btn" id="shareBtn" type="button">Standort freigeben</button>
+          <button class="btn btn-danger" id="stopBtn" type="button" hidden>Freigabe beenden</button>
+        </div>
+        <p class="hint">Nur Personen, deren Anfrage du angenommen hast, sehen deinen Standort. Beim Beenden wird dein gespeicherter Standort gelöscht.</p>
+      </section>
+
+      <section class="card" aria-labelledby="incomingTitle">
+        <h2 id="incomingTitle">Anfragen an mich</h2>
+        <ul class="list" id="incomingList"></ul>
+        <p class="empty" id="incomingEmpty">Keine offenen Anfragen.</p>
+      </section>
+
+      <section class="card" aria-labelledby="requestTitle">
+        <h2 id="requestTitle">Standort anfragen</h2>
+        <form id="requestForm" novalidate>
+          <label for="targetPhone">Telefonnummer der Person</label>
+          <input id="targetPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="+41 79 123 45 67" required>
+          <button class="btn" type="submit">Anfrage senden</button>
+        </form>
+        <p class="hint">Die Person muss in Locational angemeldet sein und deine Anfrage ausdrücklich annehmen.</p>
+        <ul class="list" id="outgoingList"></ul>
+      </section>
+
+      <section class="card" aria-labelledby="sharesTitle">
+        <h2 id="sharesTitle">Freigaben</h2>
+        <h3>Sehen meinen Standort</h3>
+        <ul class="list" id="ownerSharesList"></ul>
+        <p class="empty" id="ownerSharesEmpty">Niemand.</p>
+        <h3>Ich sehe</h3>
+        <ul class="list" id="viewerSharesList"></ul>
+        <p class="empty" id="viewerSharesEmpty">Niemand.</p>
+      </section>
+    </div>
+
+    <section class="card card-map" aria-labelledby="mapTitle">
+      <h2 id="mapTitle">Karte</h2>
+      <div id="map" role="region" aria-label="Karte"><p class="map-placeholder" id="mapPlaceholder">Karte wird geladen …</p></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Locational · Standort nur mit Zustimmung.</p>
+  </footer>
+</body>
+</html>

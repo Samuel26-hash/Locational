@@ -1,0 +1,11 @@
+{
+  "name": "Locational",
+  "short_name": "Locational",
+  "description": "Standort sicher teilen – nur mit Zustimmung.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f6fb",
+  "theme_color": "#102b52",
+  "lang": "de",
+  "icons": [{ "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

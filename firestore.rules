@@ -1,0 +1,79 @@
+rules_version = '2';
+
+// Locational – Firestore-Sicherheitsregeln
+// In der Firebase Console unter Firestore Database → Regeln einfügen und veröffentlichen.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function myUid() { return request.auth.uid; }
+    function myPhone() { return request.auth.token.phone_number; }
+
+    // Standort einer Person: schreiben nur selbst,
+    // lesen nur selbst oder wer eine Freigabe von dieser Person hat.
+    match /locations/{uid} {
+      allow read: if signedIn() && (
+        myUid() == uid ||
+        exists(/databases/$(database)/documents/shares/$(uid + '_' + myUid()))
+      );
+      allow create, update: if signedIn() && myUid() == uid
+        && request.resource.data.keys().hasOnly(['lat', 'lng', 'accuracy', 'sharing', 'updatedAt'])
+        && request.resource.data.sharing is bool
+        && request.resource.data.updatedAt == request.time
+        && (!('lat' in request.resource.data) || (request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90))
+        && (!('lng' in request.resource.data) || (request.resource.data.lng is number && request.resource.data.lng >= -180 && request.resource.data.lng <= 180));
+      allow delete: if signedIn() && myUid() == uid;
+    }
+
+    // Anfragen: erstellen mit der eigenen, verifizierten Nummer;
+    // nur die angefragte Person darf annehmen oder ablehnen.
+    match /locationRequests/{id} {
+      allow read: if signedIn() && (
+        resource.data.requesterUid == myUid() || resource.data.targetPhone == myPhone()
+      );
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['requesterUid', 'requesterPhone', 'targetPhone', 'status', 'createdAt'])
+        && request.resource.data.requesterUid == myUid()
+        && request.resource.data.requesterPhone == myPhone()
+        && request.resource.data.targetPhone is string
+        && request.resource.data.targetPhone.matches('^[+][1-9][0-9]{6,14}$')
+        && request.resource.data.targetPhone != myPhone()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn()
+        && resource.data.targetPhone == myPhone()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'targetUid', 'respondedAt'])
+        && request.resource.data.status in ['accepted', 'declined']
+        && request.resource.data.targetUid == myUid()
+        && request.resource.data.respondedAt == request.time;
+      allow delete: if signedIn() && (
+        resource.data.requesterUid == myUid() || resource.data.targetPhone == myPhone()
+      );
+    }
+
+    // Freigabe: nur der Besitzer des Standorts kann sie erstellen.
+    // Beide Seiten können sie jederzeit beenden.
+    match /shares/{shareId} {
+      allow read: if signedIn() && (
+        resource.data.ownerUid == myUid() || resource.data.viewerUid == myUid()
+      );
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'viewerUid', 'ownerPhone', 'viewerPhone', 'createdAt'])
+        && request.resource.data.ownerUid == myUid()
+        && request.resource.data.viewerUid is string
+        && request.resource.data.viewerUid != myUid()
+        && shareId == myUid() + '_' + request.resource.data.viewerUid
+        && request.resource.data.ownerPhone == myPhone()
+        && request.resource.data.createdAt == request.time;
+      allow delete: if signedIn() && (
+        resource.data.ownerUid == myUid() || resource.data.viewerUid == myUid()
+      );
+    }
+
+    // Alles andere ist gesperrt.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
