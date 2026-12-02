@@ -12,10 +12,7 @@
   <link rel="preconnect" href="https://tile.openstreetmap.org" />
   <link rel="preconnect" href="https://www.gstatic.com" />
   <link rel="stylesheet" href="/css/style.css" />
-  <script type="module" src="/js/app.js"></script>
-
   <style>
-    /* Zusätzliche Styles um das Interface voll und etwas undurchsichtig wirken zu lassen */
     body {
       font-family: Arial, sans-serif;
       background: linear-gradient(135deg, #102b52 0%, #284b7d 100%);
@@ -27,6 +24,7 @@
       color: #ccc;
       border-bottom: 1px solid #284b7d;
       user-select: none;
+      text-align:center;
     }
     main {
       max-width: 600px;
@@ -67,6 +65,7 @@
       cursor: pointer;
       font-weight: 600;
       transition: background-color 0.3s;
+      width: 100%;
     }
     button.btn:hover {
       background-color: #5080d7;
@@ -77,6 +76,18 @@
       background-color: #0f1a30;
       box-shadow: inset 0 0 15px #123;
       margin-top: 10px;
+    }
+    #statusMsg {
+      min-height: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      text-align:center;
+    }
+    #statusMsg.success {
+      color: #6f9e4e; /* grün */
+    }
+    #statusMsg.error {
+      color: #d45353; /* rot */
     }
   </style>
 </head>
@@ -101,7 +112,7 @@
         <button class="btn" id="findLocationBtn" type="submit">Standort finden</button>
       </form>
 
-      <p id="statusMsg" style="margin-top: 1rem; min-height: 1.2rem;"></p>
+      <p id="statusMsg"></p>
 
       <div id="map" role="region" aria-label="Karte">
         <p class="map-placeholder" id="mapPlaceholder" style="color:#666;">Karte wird geladen …</p>
@@ -127,72 +138,101 @@
   </footer>
 
   <script>
-    // Einfaches Beispiel: Standort per Geolocation-API ermitteln und auf der Karte zeigen.
-    // Standort wird nur vom aktuellen Browser ermittelt, keine Serverabfrage oder Handynummernprüfung möglich.
     const form = document.getElementById('findPhoneForm');
     const statusMsg = document.getElementById('statusMsg');
     const map = document.getElementById('map');
     const mapPlaceholder = document.getElementById('mapPlaceholder');
 
+    function validatePhone(phone) {
+      // Einfache Prüfung: beginnt mit + und dann 7-15 Ziffern insgesamt (ohne Leerzeichen)
+      const cleaned = phone.replace(/[ \-()]/g, '');
+      return /^\+[\d]{7,15}$/.test(cleaned);
+    }
+
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const phone = document.getElementById('phoneInput').value.trim();
 
-      if (!phone) {
-        statusMsg.textContent = 'Bitte gib deine Handynummer ein.';
+      if (!validatePhone(phone)) {
+        statusMsg.textContent = 'Bitte gib eine gültige Telefonnummer ein (z.B. +41 79 123 45 67).';
+        statusMsg.className = 'error';
+        clearMap();
         return;
       }
 
       statusMsg.textContent = 'Versuche, deinen Standort zu ermitteln...';
+      statusMsg.className = '';
 
       if (!navigator.geolocation) {
         statusMsg.textContent = 'Geolocation wird von deinem Browser nicht unterstützt.';
+        statusMsg.className = 'error';
+        clearMap();
         return;
       }
 
       navigator.geolocation.getCurrentPosition(
         (position) => {
-          statusMsg.textContent = 'Standort gefunden!';
+          statusMsg.textContent = 'Handy gefunden!';
+          statusMsg.className = 'success';
 
-          const { latitude, longitude } = position.coords;
+          const { latitude, longitude, accuracy } = position.coords;
 
-          // Einfach Karte mit OpenStreetMap anzeigen
-          // Wir binden Leaflet von CDN für einfache Kartenanzeige ein
-          if (!window.L) {
-            const linkLeaflet = document.createElement('link');
-            linkLeaflet.rel = 'stylesheet';
-            linkLeaflet.href = 'https://unpkg.com/leaflet/dist/leaflet.css';
-            document.head.appendChild(linkLeaflet);
-
-            const scriptLeaflet = document.createElement('script');
-            scriptLeaflet.src = 'https://unpkg.com/leaflet/dist/leaflet.js';
-            scriptLeaflet.onload = () => renderMap(latitude, longitude);
-            document.body.appendChild(scriptLeaflet);
-          } else {
-            renderMap(latitude, longitude);
-          }
+          showMap(latitude, longitude, accuracy);
         },
         (error) => {
-          statusMsg.textContent = `Fehler bei der Standortermittlung: ${error.message}`;
+          statusMsg.textContent = `Handy nicht gefunden: ${error.message}`;
+          statusMsg.className = 'error';
+          clearMap();
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
       );
     });
 
-    function renderMap(lat, lng) {
+    function clearMap() {
+      mapPlaceholder.style.display = 'block';
+      mapPlaceholder.textContent = 'Karte wird geladen …';
+      map.innerHTML = '';
+    }
+
+    function showMap(lat, lng, accuracy) {
       mapPlaceholder.style.display = 'none';
       map.innerHTML = '<div id="leafletMap" style="height:300px;border-radius:10px;"></div>';
 
+      if (!window.L) {
+        const linkLeaflet = document.createElement('link');
+        linkLeaflet.rel = 'stylesheet';
+        linkLeaflet.href = 'https://unpkg.com/leaflet/dist/leaflet.css';
+        document.head.appendChild(linkLeaflet);
+
+        const scriptLeaflet = document.createElement('script');
+        scriptLeaflet.src = 'https://unpkg.com/leaflet/dist/leaflet.js';
+        scriptLeaflet.onload = () => renderLeaflet(lat, lng, accuracy);
+        document.body.appendChild(scriptLeaflet);
+      } else {
+        renderLeaflet(lat, lng, accuracy);
+      }
+    }
+
+    function renderLeaflet(lat, lng, accuracy) {
       const mapInstance = L.map('leafletMap').setView([lat, lng], 15);
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(mapInstance);
 
       const marker = L.marker([lat, lng]).addTo(mapInstance);
       marker.bindPopup('Hier bist du').openPopup();
+
+      // Genauigkeitskreis
+      L.circle([lat, lng], {
+        radius: accuracy, // in Metern
+        color: '#6f9e4e',
+        fillColor: '#a3d18e',
+        fillOpacity: 0.35,
+        weight: 2,
+        dashArray: '4 4'
+      }).addTo(mapInstance);
     }
   </script>
 </body>
